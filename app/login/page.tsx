@@ -1,2 +1,117 @@
-'use client';import {useState} from 'react';import {useRouter} from 'next/navigation';import Link from 'next/link';import Logo from '@/components/Logo';
-export default function Login(){const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false);const r=useRouter();async function submit(e:any){e.preventDefault();setLoading(true);const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});const d=await res.json();setLoading(false);if(!res.ok){setError(d.message);return}r.push('/dashboard');r.refresh()}return <main className="flex min-h-screen items-center justify-center bg-gray-50 px-5"><div className="w-full max-w-md"><div className="mb-8 flex justify-center"><Logo/></div><form onSubmit={submit} className="card p-7"><h1 className="text-2xl font-bold">Masuk ke GymTrack</h1><p className="mt-1 text-sm text-gray-500">Lanjutkan perjalanan kebugaranmu.</p>{error&&<div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</div>}<label className="label mt-6">Username</label><input className="input" value={username} onChange={e=>setUsername(e.target.value)} required/><label className="label mt-4">Password</label><input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="btn-primary mt-6 w-full" disabled={loading}>{loading?'Memproses...':'Login'}</button><p className="mt-5 text-center text-sm text-gray-500">Belum punya akun? <Link href="/register" className="font-semibold text-brand-600">Register</Link></p></form></div></main>}
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import AuthShell from '@/components/AuthShell';
+import Icon from '@/components/Icon';
+
+export default function Login() {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || 'Gagal login.');
+        return;
+      }
+
+      router.push('/dashboard');
+      router.refresh();
+    } catch {
+      setError('Tidak dapat terhubung. Coba lagi sebentar.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <AuthShell variant="login">
+      <p className="eyebrow">Masuk</p>
+      <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-ink sm:text-4xl">
+        Senang melihatmu lagi.
+      </h1>
+      <p className="mt-2 text-sm font-medium leading-6 text-ink-muted">
+        Masuk untuk melanjutkan catatan workout dan nutrisimu.
+      </p>
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 flex items-start gap-2 rounded-2xl bg-peach-50 px-4 py-3 text-sm font-semibold text-peach-600"
+        >
+          <Icon name="info" size={16} className="mt-0.5 shrink-0" />
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <div>
+          <label className="label" htmlFor="username">
+            Username
+          </label>
+          <input
+            id="username"
+            className="input"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            placeholder="mis. hailey"
+            required
+          />
+        </div>
+
+        <div>
+          <label className="label" htmlFor="password">
+            Password
+          </label>
+          <input
+            id="password"
+            className="input"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            placeholder="Minimal 6 karakter"
+            required
+          />
+        </div>
+
+        <button className="btn-accent w-full" disabled={loading}>
+          {loading ? 'Memproses...' : 'Masuk ke GymTrack'}
+          {!loading && <Icon name="arrow-right" size={17} />}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-sm font-medium text-ink-muted">
+        Belum punya akun?{' '}
+        <Link
+          href="/register"
+          className="font-extrabold text-ink underline decoration-butter-300 decoration-2 underline-offset-4"
+        >
+          Daftar gratis
+        </Link>
+      </p>
+
+      <p className="mt-8 flex items-center justify-center gap-2 text-center text-[11px] font-semibold text-ink-muted/80">
+        <Icon name="lock" size={13} />
+        Sesi dilindungi cookie httpOnly
+      </p>
+    </AuthShell>
+  );
+}
