@@ -2,47 +2,102 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getProgressPhotosBucket, getSupabaseAdmin } from '@/lib/supabase';
+import { AppLogger } from '@/lib/logger';
 
 export async function GET() {
+  const logger = AppLogger.getInstance();
+  const startedAt = Date.now();
+  let userId: number | undefined;
+
   try {
     const u = await requireUser();
+    userId = u.id;
     const photos = await prisma.progressPhoto.findMany({
       where: { userId: u.id },
       orderBy: { createdAt: 'desc' },
     });
+
+    logger.info({
+      action: 'photos.list',
+      method: 'GET',
+      path: '/api/photos',
+      userId,
+      statusCode: 200,
+      durationMs: Date.now() - startedAt,
+      message: 'Daftar foto progress diambil',
+      metadata: { count: photos.length },
+    });
+
     return NextResponse.json(photos);
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : 'UNAUTHORIZED';
-    return NextResponse.json(
-      { message },
-      { status: message === 'UNAUTHORIZED' ? 401 : 400 }
-    );
+    const statusCode = message === 'UNAUTHORIZED' ? 401 : 400;
+
+    logger.error({
+      action: 'photos.list',
+      method: 'GET',
+      path: '/api/photos',
+      userId,
+      statusCode,
+      durationMs: Date.now() - startedAt,
+      message,
+    });
+
+    return NextResponse.json({ message }, { status: statusCode });
   }
 }
 
 export async function POST(req: Request) {
+  const logger = AppLogger.getInstance();
+  const startedAt = Date.now();
+  let userId: number | undefined;
+
   try {
     const u = await requireUser();
+    userId = u.id;
     const form = await req.formData();
     const file = form.get('file');
 
     if (!(file instanceof File)) {
-      return NextResponse.json(
-        { message: 'File tidak ditemukan.' },
-        { status: 400 }
-      );
+      const message = 'File tidak ditemukan.';
+      logger.warn({
+        action: 'photos.upload',
+        method: 'POST',
+        path: '/api/photos',
+        userId,
+        statusCode: 400,
+        durationMs: Date.now() - startedAt,
+        message,
+      });
+      return NextResponse.json({ message }, { status: 400 });
     }
     if (!file.type.startsWith('image/')) {
-      return NextResponse.json(
-        { message: 'File harus berupa gambar.' },
-        { status: 400 }
-      );
+      const message = 'File harus berupa gambar.';
+      logger.warn({
+        action: 'photos.upload',
+        method: 'POST',
+        path: '/api/photos',
+        userId,
+        statusCode: 400,
+        durationMs: Date.now() - startedAt,
+        message,
+        metadata: { fileType: file.type },
+      });
+      return NextResponse.json({ message }, { status: 400 });
     }
     if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json(
-        { message: 'Ukuran maksimal 5 MB.' },
-        { status: 400 }
-      );
+      const message = 'Ukuran maksimal 5 MB.';
+      logger.warn({
+        action: 'photos.upload',
+        method: 'POST',
+        path: '/api/photos',
+        userId,
+        statusCode: 400,
+        durationMs: Date.now() - startedAt,
+        message,
+        metadata: { fileSize: file.size },
+      });
+      return NextResponse.json({ message }, { status: 400 });
     }
 
     const rawExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -61,10 +116,17 @@ export async function POST(req: Request) {
       });
 
     if (uploadError) {
-      return NextResponse.json(
-        { message: 'Gagal mengunggah foto ke storage.' },
-        { status: 500 }
-      );
+      const message = 'Gagal mengunggah foto ke storage.';
+      logger.error({
+        action: 'photos.upload',
+        method: 'POST',
+        path: '/api/photos',
+        userId,
+        statusCode: 500,
+        durationMs: Date.now() - startedAt,
+        message,
+      });
+      return NextResponse.json({ message }, { status: 500 });
     }
 
     const { data: publicData } = supabase.storage
@@ -78,12 +140,32 @@ export async function POST(req: Request) {
       },
     });
 
+    logger.info({
+      action: 'photos.upload',
+      method: 'POST',
+      path: '/api/photos',
+      userId,
+      statusCode: 200,
+      durationMs: Date.now() - startedAt,
+      message: 'Foto progress diunggah',
+      metadata: { photoId: created.id },
+    });
+
     return NextResponse.json(created);
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : 'Gagal mengunggah foto.';
-    return NextResponse.json(
-      { message },
-      { status: message === 'UNAUTHORIZED' ? 401 : 400 }
-    );
+    const statusCode = message === 'UNAUTHORIZED' ? 401 : 400;
+
+    logger.error({
+      action: 'photos.upload',
+      method: 'POST',
+      path: '/api/photos',
+      userId,
+      statusCode,
+      durationMs: Date.now() - startedAt,
+      message,
+    });
+
+    return NextResponse.json({ message }, { status: statusCode });
   }
 }
